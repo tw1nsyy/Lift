@@ -4,6 +4,8 @@ import SwiftData
 /// Browse mode (`onPick == nil`) shows the library with details.
 /// Pick mode lets the user select several exercises and returns them via `onPick`.
 struct ExerciseLibraryView: View {
+    /// One tap picks the exercise and closes the screen (used to replace an exercise).
+    var singleSelect = false
     var onPick: (([Exercise]) -> Void)? = nil
 
     @Environment(\.modelContext) private var context
@@ -71,7 +73,7 @@ struct ExerciseLibraryView: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .tabBarClearance(!isPicking)
-        .navigationTitle(isPicking ? tr("Add Exercises") : tr("Exercise Library"))
+        .navigationTitle(isPicking ? (singleSelect ? tr("Replace exercise") : tr("Add Exercises")) : tr("Exercise Library"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Search exercises"))
         .toolbar {
@@ -142,13 +144,22 @@ struct ExerciseLibraryView: View {
         if isPicking {
             Button {
                 Haptics.tap()
-                if let i = selection.firstIndex(of: ex.id) { selection.remove(at: i) } else { selection.append(ex.id) }
+                if singleSelect {
+                    onPick?([ex])
+                    dismiss()
+                } else if let i = selection.firstIndex(of: ex.id) {
+                    selection.remove(at: i)
+                } else {
+                    selection.append(ex.id)
+                }
             } label: {
                 HStack(spacing: 12) {
                     label(ex)
-                    Image(systemName: selection.contains(ex.id) ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 24))
-                        .foregroundStyle(selection.contains(ex.id) ? Theme.accent : Theme.textSecondary)
+                    if !singleSelect {
+                        Image(systemName: selection.contains(ex.id) ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 24))
+                            .foregroundStyle(selection.contains(ex.id) ? Theme.accent : Theme.textSecondary)
+                    }
                 }
             }
             .buttonStyle(.plain)
