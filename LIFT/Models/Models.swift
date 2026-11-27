@@ -207,6 +207,8 @@ final class WorkoutExercise {
     var restSeconds: Int = 0
     /// Why the app chose this weight (set when a workout is started from a program).
     var planNote: String = ""
+    /// Free-text note for this exercise. The previous session's note is carried into the next workout.
+    var note: String = ""
 
     @Relationship(deleteRule: .cascade, inverse: \WorkoutSet.workoutExercise)
     var sets: [WorkoutSet] = []
