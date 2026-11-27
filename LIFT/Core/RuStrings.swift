@@ -570,5 +570,8 @@ enum RuStrings {
         "Hang from a bar. Raise the knees toward the chest by curling the pelvis, without swinging, then lower slowly.": "Вис на перекладине. Поднимай колени к груди, подкручивая таз, без раскачки, и медленно опускай.",
         "Set the seat so the handles are at upper-chest height. Press forward and up without locking the elbows and return slowly with the shoulder blades pinned back.": "Настрой сиденье: рукоятки на уровне верха груди. Жми вперёд и вверх без блокировки локтей и медленно возвращайся, лопатки сведены.",
         "Day 5 — LEGS": "День 5 — LEGS",
+        "Replace exercise": "Заменить упражнение",
+        "Note for next time": "Заметка к следующей тренировке",
+        "From last workout": "Из прошлой тренировки",
     ]
 }
