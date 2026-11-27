@@ -70,10 +70,11 @@ enum WorkoutService {
     }
 
     /// Adds an exercise; sets are prefilled from the previous session of that exercise when available.
+    @discardableResult
     static func addExercise(_ exercise: Exercise, to workout: Workout, context: ModelContext,
                             setCount: Int? = nil, reps: Int? = nil, fallbackWeightKg: Double = 0,
                             repsMin: Int = 0, repsMax: Int = 0, restSeconds: Int = 0,
-                            plannedWeightKg: Double? = nil, plannedReps: Int? = nil, planNote: String = "") {
+                            plannedWeightKg: Double? = nil, plannedReps: Int? = nil, planNote: String = "") -> WorkoutExercise {
         let history = StatsService.finishedWorkouts(context)
         let last = StatsService.sessions(for: exercise, in: history).last?.sets ?? []
         let count = setCount ?? (last.isEmpty ? 3 : min(last.count, 8))
@@ -84,6 +85,7 @@ enum WorkoutService {
         entry.repsMax = repsMax
         entry.restSeconds = restSeconds
         entry.planNote = planNote
+        entry.note = StatsService.lastNote(for: exercise, in: history)
         for i in 0..<count {
             let ref: SetSnapshot? = last.isEmpty ? nil : last[min(i, last.count - 1)]
             let s = WorkoutSet(order: i, weightKg: plannedWeightKg ?? ref?.weightKg ?? fallbackWeightKg,
@@ -91,6 +93,46 @@ enum WorkoutService {
             context.insert(s)
             s.workoutExercise = entry
         }
+        return entry
+    }
+
+    /// Swaps an exercise during a workout. If nothing was done yet it is changed in place; otherwise the sets
+    /// already completed stay with the old exercise and the remaining ones move to the new exercise right below it.
+    static func replaceExercise(_ entry: WorkoutExercise, with newExercise: Exercise, context: ModelContext) {
+        guard let workout = entry.workout, entry.exercise?.id != newExercise.id else { return }
+        let history = StatsService.finishedWorkouts(context)
+        let last = StatsService.sessions(for: newExercise, in: history).last?.sets ?? []
+        let working = entry.sets.filter { !$0.isWarmup }
+        let doneAny = entry.sets.contains { $0.isCompleted }
+        let pendingWorking = working.filter { !$0.isCompleted }
+        let count = max(doneAny ? pendingWorking.count : working.count, 1)
+
+        if !doneAny {
+            let old = entry.sets
+            entry.sets.removeAll()
+            old.forEach { context.delete($0) }
+            entry.exercise = newExercise
+            entry.exerciseName = newExercise.name
+            entry.planNote = ""
+            entry.note = StatsService.lastNote(for: newExercise, in: history)
+            for i in 0..<count {
+                let ref: SetSnapshot? = last.isEmpty ? nil : last[min(i, last.count - 1)]
+                let fallbackReps = entry.repsMin > 0 ? entry.repsMin : 10
+                let s = WorkoutSet(order: i, weightKg: ref?.weightKg ?? 0, reps: ref?.reps ?? fallbackReps)
+                context.insert(s)
+                s.workoutExercise = entry
+            }
+        } else {
+            let pending = entry.sets.filter { !$0.isCompleted }
+            entry.sets.removeAll { !$0.isCompleted }
+            pending.forEach { context.delete($0) }
+            let fresh = addExercise(newExercise, to: workout, context: context, setCount: count,
+                                    repsMin: entry.repsMin, repsMax: entry.repsMax, restSeconds: entry.restSeconds)
+            for e in workout.exercises where e.id != fresh.id && e.order > entry.order { e.order += 1 }
+            fresh.order = entry.order + 1
+            for (i, e) in workout.sortedExercises.enumerated() { e.order = i }
+        }
+        try? context.save()
     }
 
     static func addSet(to entry: WorkoutExercise, context: ModelContext) {

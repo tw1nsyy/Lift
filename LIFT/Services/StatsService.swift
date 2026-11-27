@@ -192,3 +192,15 @@ extension StatsService {
         return MuscleGroup.allCases.map { (muscle: $0, volumeKg: totals[$0] ?? 0) }
     }
 }
+
+extension StatsService {
+    /// The note from the most recent finished workout that contained the exercise (empty if it was cleared).
+    static func lastNote(for exercise: Exercise, in workouts: [Workout]) -> String {
+        let id = exercise.id
+        let newestFirst = workouts.filter { $0.isFinished }.sorted { $0.startedAt > $1.startedAt }
+        for w in newestFirst {
+            if let e = w.exercises.first(where: { $0.exercise?.id == id }) { return e.note }
+        }
+        return ""
+    }
+}
