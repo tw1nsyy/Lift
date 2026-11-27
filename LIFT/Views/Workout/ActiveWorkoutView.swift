@@ -230,6 +230,7 @@ struct ExerciseCardView: View {
     @Environment(\.weightUnit) private var unit
     @Query private var profiles: [UserProfile]
     @State private var showCalc = false
+    @State private var showReplace = false
 
     private var targetText: String? {
         guard entry.repsMin > 0 else { return nil }
@@ -237,6 +238,11 @@ struct ExerciseCardView: View {
         var t = trf("Target: %@ reps", range)
         if entry.restSeconds > 0 { t += " · " + trf("rest %@", countdownString(Double(entry.restSeconds))) }
         return t
+    }
+
+    private var noteCarried: Bool {
+        guard let ex = entry.exercise, !entry.note.isEmpty else { return false }
+        return StatsService.lastNote(for: ex, in: history) == entry.note
     }
 
     private var suggestion: ProgressionSuggestion? {
@@ -279,6 +285,7 @@ struct ExerciseCardView: View {
                 Spacer()
                 Menu {
                     Button { addSet() } label: { Label(tr("Add set"), systemImage: "plus") }
+                    Button { showReplace = true } label: { Label(tr("Replace exercise"), systemImage: "arrow.triangle.2.circlepath") }
                     Button { showCalc = true } label: { Label(tr("Weight calculator"), systemImage: "function") }
                     Button {
                         withAnimation { WorkoutService.addWarmup(to: entry, context: context) }
@@ -315,6 +322,8 @@ struct ExerciseCardView: View {
                 .padding(10)
                 .background(Theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
+
+            ExerciseNoteField(entry: entry, carriedFromLast: noteCarried)
 
             if let sg = suggestion, entry.sets.contains(where: { !$0.isCompleted && !$0.isWarmup }) {
                 HStack(spacing: 10) {
@@ -384,6 +393,16 @@ struct ExerciseCardView: View {
                 }
                 .environment(\.weightUnit, unit)
             }
+        }
+        .sheet(isPresented: $showReplace) {
+            NavigationStack {
+                ExerciseLibraryView(singleSelect: true) { picked in
+                    if let new = picked.first {
+                        withAnimation { WorkoutService.replaceExercise(entry, with: new, context: context) }
+                    }
+                }
+            }
+            .environment(\.weightUnit, unit)
         }
     }
 
